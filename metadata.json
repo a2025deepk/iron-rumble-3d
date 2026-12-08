@@ -1,0 +1,8 @@
+{
+  "name": "IRON RUMBLE 3D",
+  "description": "Online and offline 3D giant 8-foot robot wrestling championship with 10 fighters, 10 vibrant stadium stages, one-pad circular remote controls, real-time multiplayer, coins, upgrades, and global scoreboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

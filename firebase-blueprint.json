@@ -1,0 +1,185 @@
+{
+  "entities": {
+    "PlayerProfile": {
+      "title": "PlayerProfile",
+      "description": "Public fighter profile, progression, currency, and global scoreboard stats (strictly free of PII).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 28
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "selectedRobotId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-z0-9_\\-]+$"
+        },
+        "unlockedRobots": {
+          "type": "array",
+          "description": "List of up to 10 unlocked robot IDs."
+        },
+        "coins": {
+          "type": "number"
+        },
+        "gems": {
+          "type": "number"
+        },
+        "stageProgress": {
+          "type": "number",
+          "description": "Current championship stage (1 to 11, where 11 means all 10 stages conquered)."
+        },
+        "wins": {
+          "type": "number"
+        },
+        "losses": {
+          "type": "number"
+        },
+        "kos": {
+          "type": "number"
+        },
+        "score": {
+          "type": "number"
+        },
+        "upgrades": {
+          "type": "object",
+          "description": "Strength, speed, and armor upgrade levels (0 to 5)."
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "photoURL",
+        "selectedRobotId",
+        "unlockedRobots",
+        "coins",
+        "gems",
+        "stageProgress",
+        "wins",
+        "losses",
+        "kos",
+        "score",
+        "upgrades",
+        "isPublic",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MatchRecord": {
+      "title": "MatchRecord",
+      "description": "Immutable completed wrestling match record for a player's fight log.",
+      "type": "object",
+      "properties": {
+        "matchId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["offline", "online"]
+        },
+        "stageNumber": {
+          "type": "number"
+        },
+        "playerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 28
+        },
+        "playerRobotId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-z0-9_\\-]+$"
+        },
+        "opponentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 28
+        },
+        "opponentRobotId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-z0-9_\\-]+$"
+        },
+        "result": {
+          "type": "string",
+          "enum": ["win", "loss"]
+        },
+        "roundsWon": {
+          "type": "number"
+        },
+        "roundsLost": {
+          "type": "number"
+        },
+        "coinsEarned": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "matchId",
+        "ownerId",
+        "mode",
+        "stageNumber",
+        "playerName",
+        "playerRobotId",
+        "opponentName",
+        "opponentRobotId",
+        "result",
+        "roundsWon",
+        "roundsLost",
+        "coinsEarned",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/players/{userId}": {
+      "schema": {
+        "$ref": "#/entities/PlayerProfile"
+      },
+      "description": "Public player fighter profile, currency, robot unlocks, and global scoreboard entry."
+    },
+    "/matches/{matchId}": {
+      "schema": {
+        "$ref": "#/entities/MatchRecord"
+      },
+      "description": "Immutable completed wrestling match records scoped by ownerId."
+    }
+  }
+}

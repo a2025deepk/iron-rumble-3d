@@ -1,0 +1,135 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net — default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable Hardened Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidPhotoUrl(url) {
+      return url is string && url.size() <= 512 && (url == '' || url.matches('^https://.*$'));
+    }
+
+    function isValidUpgrades(up) {
+      return up is map
+        && up.keys().hasAll(['strength', 'speed', 'armor'])
+        && up.keys().hasOnly(['strength', 'speed', 'armor'])
+        && up.strength is number && up.strength >= 0 && up.strength <= 5
+        && up.speed is number && up.speed >= 0 && up.speed <= 5
+        && up.armor is number && up.armor >= 0 && up.armor <= 5;
+    }
+
+    function isValidPlayerProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'photoURL', 'selectedRobotId', 'unlockedRobots',
+          'coins', 'gems', 'stageProgress', 'wins', 'losses', 'kos', 'score',
+          'upgrades', 'isPublic', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'photoURL', 'selectedRobotId', 'unlockedRobots',
+          'coins', 'gems', 'stageProgress', 'wins', 'losses', 'kos', 'score',
+          'upgrades', 'isPublic', 'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 28
+        && isValidPhotoUrl(data.photoURL)
+        && data.selectedRobotId is string && data.selectedRobotId.size() >= 1 && data.selectedRobotId.size() <= 40 && data.selectedRobotId.matches('^[a-z0-9_\\-]+$')
+        && data.unlockedRobots is list && data.unlockedRobots.size() >= 1 && data.unlockedRobots.size() <= 10 && data.unlockedRobots[0] is string && data.unlockedRobots[0].size() <= 40
+        && data.coins is number && data.coins >= 0 && data.coins <= 10000000
+        && data.gems is number && data.gems >= 0 && data.gems <= 1000000
+        && data.stageProgress is number && data.stageProgress >= 1 && data.stageProgress <= 11
+        && data.wins is number && data.wins >= 0 && data.wins <= 1000000
+        && data.losses is number && data.losses >= 0 && data.losses <= 1000000
+        && data.kos is number && data.kos >= 0 && data.kos <= 1000000
+        && data.score is number && data.score >= 0 && data.score <= 100000000
+        && isValidUpgrades(data.upgrades)
+        && data.isPublic is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMatchRecord(data, matchId) {
+      return data.keys().hasAll([
+          'matchId', 'ownerId', 'mode', 'stageNumber', 'playerName',
+          'playerRobotId', 'opponentName', 'opponentRobotId', 'result',
+          'roundsWon', 'roundsLost', 'coinsEarned', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'matchId', 'ownerId', 'mode', 'stageNumber', 'playerName',
+          'playerRobotId', 'opponentName', 'opponentRobotId', 'result',
+          'roundsWon', 'roundsLost', 'coinsEarned', 'createdAt'
+        ])
+        && data.matchId is string && data.matchId == matchId && isValidId(data.matchId)
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.mode is string && (data.mode == 'offline' || data.mode == 'online')
+        && data.stageNumber is number && data.stageNumber >= 1 && data.stageNumber <= 10
+        && data.playerName is string && data.playerName.size() >= 1 && data.playerName.size() <= 28
+        && data.playerRobotId is string && data.playerRobotId.size() >= 1 && data.playerRobotId.size() <= 40 && data.playerRobotId.matches('^[a-z0-9_\\-]+$')
+        && data.opponentName is string && data.opponentName.size() >= 1 && data.opponentName.size() <= 28
+        && data.opponentRobotId is string && data.opponentRobotId.size() >= 1 && data.opponentRobotId.size() <= 40 && data.opponentRobotId.matches('^[a-z0-9_\\-]+$')
+        && data.result is string && (data.result == 'win' || data.result == 'loss')
+        && data.roundsWon is number && data.roundsWon >= 0 && data.roundsWon <= 3
+        && data.roundsLost is number && data.roundsLost >= 0 && data.roundsLost <= 3
+        && data.coinsEarned is number && data.coinsEarned >= 0 && data.coinsEarned <= 50000
+        && data.createdAt is timestamp && data.createdAt == request.time;
+    }
+
+    // Public Fighter Profiles & Global Scoreboard (Zero PII)
+    match /players/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || (resource != null && existing().isPublic == true));
+      allow list: if isSignedIn() && resource.data.isPublic == true;
+      allow create: if isVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidPlayerProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidPlayerProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'photoURL', 'selectedRobotId', 'unlockedRobots',
+          'coins', 'gems', 'stageProgress', 'wins', 'losses', 'kos', 'score',
+          'upgrades', 'isPublic', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // Immutable Completed Match History Records
+    match /matches/{matchId} {
+      allow get: if isSignedIn() && isValidId(matchId) && resource != null && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(matchId)
+        && isValidMatchRecord(incoming(), matchId);
+      allow update, delete: if false;
+    }
+  }
+}
